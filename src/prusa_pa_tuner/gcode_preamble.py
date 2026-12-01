@@ -151,7 +151,12 @@ def metric_setup(
     if blank_after_silence:
         lines.append("")
     for metric, comment in enables:
-        lines.append(f"M331 {metric} ; {comment}")
+        # Keep the comment on its own line. Buddy does not strip comments
+        # from M-code lines, and M331 looks the metric up with an exact
+        # strcmp against the rest of the line -- "M331 name ; comment"
+        # therefore never matches and silently enables nothing.
+        lines.append(f"; {comment}")
+        lines.append(f"M331 {metric}")
     if blank_after_enables:
         lines.append("")
 

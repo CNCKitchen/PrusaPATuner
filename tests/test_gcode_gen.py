@@ -52,6 +52,17 @@ def test_basic_sweep_contains_per_K_M572():
     assert g.endswith("\n")
 
 
+def test_metric_commands_carry_no_trailing_comment():
+    # Buddy strips ";" comments only from G commands. M331/M332 compare the
+    # rest of the line with the metric name, so "M331 name ; comment" never
+    # matches and silently enables nothing.
+    g = build_sweep(SweepParams(K_values=(0.0, 0.04))).gcode
+    metric_lines = [ln for ln in g.splitlines() if ln.startswith(("M331 ", "M332 "))]
+    assert "M331 loadcell_value" in metric_lines
+    assert "M331 pos_x" in metric_lines
+    assert all(re.fullmatch(r"M33[12] \S+", ln) for ln in metric_lines)
+
+
 def test_segments_monotonic_offsets():
     plan = build_sweep(SweepParams(K_values=(0.0, 0.02, 0.04, 0.06)))
     offsets = [s.start_offset_s for s in plan.segments]
