@@ -8,6 +8,9 @@
 --   * click the Dock icon    -> open the web UI again
 --   * quit (Cmd+Q)           -> stop the server
 --
+-- A server left over from an earlier session that has stopped answering is
+-- killed before a new one is started.
+--
 -- Server output goes to ~/Library/Logs/PrusaPATuner.log.
 
 property tunerExe : "@@TUNER_EXE@@"
@@ -31,6 +34,9 @@ end openUI
 
 on run
 	if not isUp() then
+		-- A leftover server that no longer answers still holds the UDP metrics
+		-- port, and a fresh one would die with "Address already in use".
+		stopServer()
 		try
 			-- Keep these as separate `;` statements: chaining them with `&&` in
 			-- front of the trailing `&` backgrounds the whole list in a subshell
@@ -66,9 +72,19 @@ on idle
 	return 60
 end idle
 
-on quit
+-- Stop every server started from tunerExe. A hung server ignores the polite
+-- SIGTERM, so follow up with SIGKILL if it is still there after ~3 s.
+on stopServer()
+	-- pkill/pgrep -f take a regex. Writing the leading slash as "[/]" keeps the
+	-- pattern from matching the shell that runs this command, whose own
+	-- command line contains the pattern text.
+	set q to quoted form of ("[/]" & (text 2 thru -1 of tunerExe))
 	try
-		do shell script "/usr/bin/pkill -f " & quoted form of tunerExe & "; true"
+		do shell script "/usr/bin/pkill -f " & q & " || exit 0; for i in 1 2 3 4 5 6; do /usr/bin/pgrep -f " & q & " >/dev/null || exit 0; sleep 0.5; done; /usr/bin/pkill -9 -f " & q & "; true"
 	end try
+end stopServer
+
+on quit
+	stopServer()
 	continue quit
 end quit
